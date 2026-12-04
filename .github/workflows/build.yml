@@ -54,6 +54,25 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      # A runner image can ship without the Ubuntu archive in apt's sources, so
+      # only the microsoft repo answers and libgtk-3-dev has no candidate (seen
+      # on ubuntu-24.04 image 20261129). Put it back before the .debs action.
+      - name: Ubuntu package sources
+        if: runner.os == 'Linux'
+        run: |
+          set -eu
+          if grep -rqs 'ubuntu.com/ubuntu' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+            exit 0
+          fi
+          echo "no Ubuntu archive in apt's sources; adding it"
+          sudo tee /etc/apt/sources.list.d/davish-ubuntu.sources >/dev/null <<'EOF'
+          Types: deb
+          URIs: http://archive.ubuntu.com/ubuntu
+          Suites: noble noble-updates noble-security
+          Components: main universe
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
+
       - name: Linux build deps
         if: runner.os == 'Linux'
         # Cached .debs, and a retry when a mirror crawls (.github/actions/linux-deps).
