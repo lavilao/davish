@@ -109,6 +109,80 @@ jobs:
           esac
           ls -la dist
 
+      # The file published below has to start and answer, not just link: a
+      # missing runtime library, a wrong build tag or a broken embed only
+      # shows at launch, and a release would carry it to users. This launches
+      # the packaged binary under a virtual display and drives browser mode
+      # over HTTP; any step failing here fails the job, and publish needs it.
+      - name: Smoke test browser mode (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          # The binary is GTK; the display keeps a future webview init from
+          # turning this into "cannot open display" instead of a real answer.
+          sudo apt-get install -y --no-install-recommends xvfb
+          Xvfb :99 -screen 0 1280x800x24 > /tmp/xvfb.log 2>&1 &
+          xpid=$!
+          export DISPLAY=:99
+
+          bin=dist/Davish-linux-amd64
+          chmod +x "$bin"
+          log=/tmp/davish-serve.log
+          "$bin" serve --listen 127.0.0.1:8799 --token ci-smoke > "$log" 2>&1 &
+          pid=$!
+          stop() {
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            kill "$xpid" 2>/dev/null || true
+            wait "$xpid" 2>/dev/null || true
+          }
+          trap 'code=$?; stop; if [ $code -ne 0 ]; then echo "--- serve log ---"; cat "$log"; echo "--- xvfb log ---"; cat /tmp/xvfb.log; fi' EXIT
+
+          up=
+          for _ in $(seq 1 120); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8799/login; then up=1; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "the server exited before it answered"; exit 1
+            fi
+            sleep 0.5
+          done
+          test -n "$up" || { echo "the server never answered on 127.0.0.1:8799"; exit 1; }
+
+          jar=/tmp/davish-smoke-jar
+          signed=$(curl -sS -o /dev/null -w '%{http_code}' -c "$jar" \
+            'http://127.0.0.1:8799/?token=ci-smoke')
+          test "$signed" = 303 || { echo "sign-in answered $signed, want 303"; exit 1; }
+
+          page=$(curl -fsS -b "$jar" http://127.0.0.1:8799/)
+          printf '%s' "$page" | grep -q '__DAVISH_WEB__' \
+            || { echo 'the served page has no browser bridge flag'; exit 1; }
+          printf '%s' "$page" | grep -q '<title>Davish</title>' \
+            || { echo 'the served page is not the app'; exit 1; }
+
+          rpc=$(curl -fsS -b "$jar" -H 'Content-Type: application/json' \
+            -d '{"method":"ListServers","args":[]}' http://127.0.0.1:8799/rpc)
+          printf '%s' "$rpc" | grep -q '"result"' \
+            || { echo "rpc answered: $rpc"; exit 1; }
+
+          stop
+          trap - EXIT
+
+          # The checksum of the file that answered, so the asset a user
+          # downloads can be compared with what was tested.
+          sum=$(sha256sum "$bin" | cut -d' ' -f1)
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "binary: $(basename "$bin")"
+            echo "sha256: $sum"
+            echo 'GET /login: answered'
+            echo "GET /?token=ci-smoke: $signed (signed in)"
+            echo 'GET /: the app page, with __DAVISH_WEB__ and <title>Davish</title>'
+            echo "POST /rpc ListServers: $rpc"
+          } > dist/smoke-test.txt
+          cat dist/smoke-test.txt
+          echo '--- serve log ---'
+          cat "$log"
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
@@ -179,18 +253,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          # Nothing is published unless the smoke test ran against the Linux
+          # binary that goes out: it writes this file after its checks pass.
+          test -s dist/Davish-linux-amd64
+          test -s dist/Davish-windows-amd64.exe
+          test -s dist/smoke-test.txt
           tag="${{ inputs.tag }}"
           if [ -z "$tag" ]; then
             tag="build-$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')"
           fi
+          {
+            echo "Unsigned build of \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`, for trying the app. A real release is made from a \`v*\` tag by release.yml."
+            echo
+            echo 'The Linux binary in this release was launched under a virtual display and served browser mode before it was published:'
+            echo
+            echo '```'
+            cat dist/smoke-test.txt
+            echo '```'
+          } > notes.md
           ls -la dist
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
+            gh release edit "$tag" --notes-file notes.md
           else
             gh release create "$tag" dist/* \
               --prerelease \
               --target "$GITHUB_SHA" \
               --title "Davish build of $GITHUB_REF_NAME" \
-              --notes "Unsigned build of \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`, for trying the app. A real release is made from a \`v*\` tag by release.yml."
+              --notes-file notes.md
           fi
           echo "downloads: $(gh release view "$tag" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
