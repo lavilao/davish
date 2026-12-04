@@ -23,11 +23,13 @@ func proxyShell() (name, flag string) { return "sh", "-c" }
 // reads /dev/tty (ssh asking for a password, when Davish was started from a
 // terminal) would be stopped by SIGTTIN as a background group and hang until
 // the handshake timeout; with no controlling terminal it fails at once.
-func detach(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
-
-// killGroup ends every process in the command's group.
-func killGroup(cmd *exec.Cmd) {
-	syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) //nolint:errcheck,gosec // the group may be gone already
+//
+// Everything that group holds is orphaned when it is killed, so this also
+// arranges for the dead to be collectable here (ensureSubreaper), before any
+// proxy starts and can leave one behind.
+func detach(cmd *exec.Cmd) {
+	ensureSubreaper()
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
 
 // groupEmpty tells whether the command's group has no process left. Once it
