@@ -1,0 +1,137 @@
+name: build
+
+# A build of a branch that can be downloaded and run, without the release
+# ceremony: release.yml only runs on a v* tag, and then checks the version in
+# wails.json, the notes in CHANGELOG.md and the updater's signing key first.
+# This builds the same app for macOS, Windows and Linux from any branch, keeps
+# the files on the run as artifacts, and refreshes a pre-release tagged after
+# the branch (`build-<branch>`), so the download links stay current.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to put the downloads on (default build-<branch>)
+        required: false
+  push:
+    # main has ci.yml, and a real release is a v* tag; this is for branches
+    # that are being tried out.
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-amd64
+          - os: macos-latest
+            target: macos-universal
+          - os: windows-latest
+            target: windows-amd64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Linux build deps
+        if: runner.os == 'Linux'
+        # Cached .debs, and a retry when a mirror crawls (.github/actions/linux-deps).
+        timeout-minutes: 20
+        uses: ./.github/actions/linux-deps
+
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
+
+      - name: Install frontend deps
+        run: make frontend-install
+
+      - name: Build
+        run: |
+          case "$RUNNER_OS" in
+            Linux) wails build -tags webkit2_41 -trimpath ;;
+            macOS) wails build -platform darwin/universal -trimpath ;;
+            *) wails build -trimpath ;;
+          esac
+
+      # One download per platform, plus the way that platform installs: a .deb
+      # on Linux, the .app in a zip on macOS, the .exe on Windows.
+      - name: Package
+        run: |
+          set -eu
+          name="Davish-${{ matrix.target }}"
+          version=$(sed -n 's/.*"productVersion": "\([^"]*\)".*/\1/p' wails.json | head -1)
+          mkdir -p dist
+          case "$RUNNER_OS" in
+            Linux)
+              scripts/package-linux.sh "dist/$name.tar.gz"
+              scripts/package-deb.sh "${version:-0.0.0}+build" "dist/$name.deb"
+              cp build/bin/Davish "dist/$name" ;;
+            macOS)
+              ditto -c -k --keepParent build/bin/Davish.app "dist/$name.zip" ;;
+            *)
+              cp build/bin/Davish.exe "dist/$name.exe" ;;
+          esac
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  # Puts every platform's files on one release, so there is a link to hand out
+  # instead of a zip on a run page.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="${{ inputs.tag }}"
+          if [ -z "$tag" ]; then
+            tag="build-$(printf '%s' "$GITHUB_REF_NAME" | tr '/' '-')"
+          fi
+          ls -la dist
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --clobber
+          else
+            gh release create "$tag" dist/* \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "Davish build of $GITHUB_REF_NAME" \
+              --notes "Unsigned build of \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`, for trying the app. A real release is made from a \`v*\` tag by release.yml."
+          fi
+          echo "downloads: $(gh release view "$tag" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
