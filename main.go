@@ -5,10 +5,14 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"flag"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
+	"os/signal"
 	"runtime"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -20,8 +24,10 @@ import (
 
 	"davish/internal/app"
 	"davish/internal/conn"
+	"davish/internal/events"
 	"davish/internal/perf"
 	"davish/internal/store"
+	"davish/internal/web"
 )
 
 //go:embed all:frontend/dist
@@ -46,6 +52,14 @@ func main() {
 	if conn.RunAgentProxy(os.Args) {
 		return
 	}
+	// Browser mode: the same app and frontend over HTTP for a browser, for a
+	// computer that cannot run the webview (internal/web).
+	if len(os.Args) > 1 && os.Args[1] == "serve" {
+		if err := runServe(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	// WebKit reads these while creating the webview, so they have to be set
 	// before wails.Run. A missing config dir just leaves the defaults.
 	if dir, err := store.DefaultDir(); err == nil {
@@ -58,13 +72,11 @@ func main() {
 		gpu = perf.DecideGPU("/sys/class/drm", perf.OSEnv)
 	}
 	start := time.Now()
-	var cfg struct {
-		Info struct{ ProductVersion string }
-	}
-	if err := json.Unmarshal(wailsJSON, &cfg); err != nil {
+	version, err := productVersion()
+	if err != nil {
 		log.Fatal(err)
 	}
-	a, err := app.New(cfg.Info.ProductVersion)
+	a, err := app.New(version)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -131,6 +143,92 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// productVersion is the version in wails.json: a release is tagged with it,
+// and the updater compares against it.
+func productVersion() (string, error) {
+	var cfg struct {
+		Info struct{ ProductVersion string }
+	}
+	if err := json.Unmarshal(wailsJSON, &cfg); err != nil {
+		return "", err
+	}
+	return cfg.Info.ProductVersion, nil
+}
+
+// runServe runs browser mode: the same Go app and the same frontend, served
+// over HTTP for a browser instead of a desktop window (internal/web).
+func runServe(args []string) error {
+	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
+	listen := flags.String("listen", "127.0.0.1:8788", "address to serve on, host:port")
+	token := flags.String("token", os.Getenv("DAVISH_WEB_TOKEN"),
+		"sign-in token; a new one is generated and printed when this is empty")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	version, err := productVersion()
+	if err != nil {
+		return err
+	}
+	a, err := app.New(version)
+	if err != nil {
+		return err
+	}
+	// Ctrl+C and a service manager's SIGTERM close connections and
+	// terminals before the process goes.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	hub := events.NewHub()
+	app.Serve(ctx, a, hub)
+	defer a.Shutdown(context.Background())
+
+	dist, err := fs.Sub(assets, "frontend/dist")
+	if err != nil {
+		return err
+	}
+	srv, err := web.New(web.Options{
+		Listen: *listen,
+		Token:  *token,
+		Assets: dist,
+		App:    a,
+		Hub:    hub,
+		Media:  app.MediaMiddleware(a),
+	})
+	if err != nil {
+		return err
+	}
+	if err := srv.Listen(); err != nil {
+		return err
+	}
+	app.LogInfo(a, "browser mode listening", "addr", srv.Addr(), "loopback", srv.Loopback())
+	printServeBanner(srv)
+
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve() }()
+	select {
+	case <-ctx.Done():
+		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutCtx)
+	case err := <-done:
+		return err
+	}
+}
+
+// printServeBanner tells the person where to open the app, and what the
+// token means: it is the only thing standing between a browser and their
+// servers.
+func printServeBanner(s *web.Server) {
+	fmt.Printf("\nDavish is serving in a browser.\n\n  %s\n\n", s.URL())
+	fmt.Println("Open that address once to sign in. A new token is printed each time Davish starts.")
+	if !s.Loopback() {
+		fmt.Println()
+		fmt.Println("This address is reachable from other computers, and the connection is not encrypted.")
+		fmt.Println("Put an SSH tunnel or a TLS proxy in front of it before using it beyond this machine.")
+	}
+	fmt.Println()
+	fmt.Println("Press Ctrl+C to stop.")
 }
 
 // appMenu keeps the standard macOS menus: without the Edit menu, copy/paste

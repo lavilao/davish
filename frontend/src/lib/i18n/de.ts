@@ -3900,6 +3900,8 @@ const de = {
     NOT_FOUND: 'Nicht gefunden.',
     STORE_CORRUPT: 'Die Konfigurationsdatei ist beschädigt. Prüfe servers.json.',
     KEYCHAIN_UNAVAILABLE: 'Kein Zugriff auf den Schlüsselbund des Systems.',
+    WEB_UNAVAILABLE:
+      'Im Browser-Modus nicht verfügbar: Nutze dafür die Desktop-App auf jenem Rechner.',
     APP_LOCKED: 'Davish ist gesperrt. Entsperre es, um fortzufahren.',
     LOCK_WRONG_PASSWORD: 'Falsches Passwort.',
     LOCK_TOO_MANY_ATTEMPTS: 'Zu viele Fehlversuche. Warte und versuche es dann erneut.',

@@ -3767,6 +3767,7 @@ const ar = {
     NOT_FOUND: 'لم يُعثر عليه.',
     STORE_CORRUPT: 'ملف الإعداد تالف. تحقّق من servers.json.',
     KEYCHAIN_UNAVAILABLE: 'تعذّر الوصول إلى سلسلة مفاتيح النظام.',
+    WEB_UNAVAILABLE: 'غير متاح في وضع المتصفح: استخدم تطبيق سطح المكتب على ذلك الحاسوب.',
     APP_LOCKED: 'Davish مقفل. افتح قفله للمتابعة.',
     LOCK_WRONG_PASSWORD: 'كلمة المرور غير صحيحة.',
     LOCK_TOO_MANY_ATTEMPTS: 'محاولات خاطئة كثيرة. انتظر ثم أعد المحاولة.',

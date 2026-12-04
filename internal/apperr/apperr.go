@@ -85,6 +85,10 @@ const (
 	InventoryYAMLUnsupported   Code = "INVENTORY_YAML_UNSUPPORTED"
 	InventoryScriptUnsupported Code = "INVENTORY_SCRIPT_UNSUPPORTED"
 
+	// WebUnavailable: browser mode (`davish serve`) cannot do this; it needs
+	// the desktop app on the computer Davish runs on (internal/web/deny.go).
+	WebUnavailable Code = "WEB_UNAVAILABLE"
+
 	// The server's SSH refuses port forwarding (AllowTcpForwarding no), so
 	// Davish cannot reach Ollama through it.
 	OllamaNoForwarding Code = "OLLAMA_NO_FORWARDING"

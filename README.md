@@ -123,6 +123,17 @@ sudo apt install ./Davish-…-linux-amd64.deb   # Debian, Ubuntu (download the .
 
 Actions that need root (stopping a system service, editing a root-owned file) show the exact command first, then run through `sudo` with the password asked once per session, or go to a terminal with `sudo` typed in. Nothing runs as root silently, and what could lock you out of the server stays in the terminal.
 
+### Browser mode
+
+On a computer that cannot run the desktop app, Davish can serve the same app and the same frontend to a browser:
+
+```sh
+Davish serve                        # http://127.0.0.1:8788, a token is printed once
+Davish serve --listen 0.0.0.0:8788   # reachable from another computer
+```
+
+The printed address signs one browser in; the token changes each time Davish starts. The same browser stays signed in for 12 hours and in every tab of it, and goes back to the sign-in page by itself when that ends. The page calls Go with `POST /rpc` and listens for events on `GET /events`. The connection is plain HTTP, so put an SSH tunnel or a TLS proxy in front of it before reaching it from another computer. The actions that need a desktop (choosing a file to upload, showing a download in the file manager, Touch ID, the app's own updater) answer that they need the desktop app; passwords stay in the keychain of the computer running Davish, and downloads land there.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action |

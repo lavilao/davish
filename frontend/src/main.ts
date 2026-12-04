@@ -1,3 +1,7 @@
+// First, so window.go and window.runtime exist before any module reads
+// hasRuntime: browser mode serves this page without a webview.
+import './lib/api/web'
+
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import './lib/styles/fonts.css'

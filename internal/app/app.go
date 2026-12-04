@@ -24,6 +24,7 @@ import (
 	"davish/internal/diag"
 	"davish/internal/disk"
 	"davish/internal/docker"
+	"davish/internal/events"
 	"davish/internal/fleet"
 	"davish/internal/fs"
 	"davish/internal/git"
@@ -54,6 +55,9 @@ type App struct {
 	// wails is the runtime context for events from background goroutines;
 	// nil until Startup, and EventsEmit aborts the process on any other ctx.
 	wails atomic.Pointer[context.Context]
+	// hub carries events to the browser tabs of browser mode instead; nil in
+	// the desktop app (Serve).
+	hub atomic.Pointer[events.Hub]
 
 	store     *store.Store
 	settings  *store.Settings
@@ -175,6 +179,15 @@ func New(version string) (*App, error) {
 	return a, nil
 }
 
+// Serve wires the app for browser mode (`davish serve`, internal/web). Wails
+// never runs, so Startup is not called: events go to hub, which the tabs'
+// event streams read, and nothing reaches the Wails runtime.
+func Serve(ctx context.Context, a *App, hub *events.Hub) {
+	a.ctx = ctx
+	a.hub.Store(hub)
+	a.lock.Watch(ctx)
+}
+
 // Startup is called by Wails once the webview is ready.
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
@@ -232,6 +245,9 @@ func (e emitter) Emit(name string, payload any) {
 	}
 	if e.a.media != nil {
 		e.a.media.Observe(name, payload)
+	}
+	if h := e.a.hub.Load(); h != nil {
+		h.Publish(name, payload)
 	}
 	if ctx := e.a.wails.Load(); ctx != nil {
 		runtime.EventsEmit(*ctx, name, payload)

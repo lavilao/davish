@@ -55,6 +55,13 @@ func startLocal(name string, args []string, dir string, env []string, cols, rows
 	if err != nil {
 		return nil, err
 	}
+	// creack/pty opens the master blocking, and a blocking Read parks a
+	// thread until the shell writes: closing it from another goroutine does
+	// not wake that read, so the output loop would never end and a hung-up
+	// shell would never report its exit. Non-blocking puts the master on Go's
+	// poller, where Close does wake the reader. A failure keeps the old
+	// behaviour rather than refusing to open a terminal.
+	_ = syscall.SetNonblock(int(f.Fd()), true)
 	return &unixProc{cmd: cmd, pty: f}, nil
 }
 

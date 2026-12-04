@@ -1,5 +1,11 @@
 // Typed access to the Wails runtime. The frontend also runs in a plain browser
 // (vite dev, previews), where window.runtime does not exist.
+//
+// Browser mode's bridge is installed first, on purpose: hasRuntime below is
+// computed as this module loads, and the bundle does not keep main.ts's import
+// order, so without this line the app could see no runtime and run on the
+// browser preview's sample data.
+import './web'
 import {
   BrowserOpenURL,
   Quit,

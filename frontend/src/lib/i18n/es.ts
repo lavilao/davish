@@ -3861,6 +3861,8 @@ const es = {
     NOT_FOUND: 'No encontrado.',
     STORE_CORRUPT: 'El archivo de configuración está dañado. Revisa servers.json.',
     KEYCHAIN_UNAVAILABLE: 'No se pudo acceder al llavero del sistema.',
+    WEB_UNAVAILABLE:
+      'No disponible en el modo navegador: usa la aplicación de escritorio en ese ordenador.',
     APP_LOCKED: 'Davish está bloqueado. Desbloquéalo para continuar.',
     LOCK_WRONG_PASSWORD: 'Contraseña incorrecta.',
     LOCK_TOO_MANY_ATTEMPTS: 'Demasiados intentos fallidos. Espera y vuelve a intentarlo.',

@@ -3641,6 +3641,7 @@ const zh = {
     NOT_FOUND: '没有找到。',
     STORE_CORRUPT: '配置文件已损坏。请检查 servers.json。',
     KEYCHAIN_UNAVAILABLE: '无法访问系统钥匙串。',
+    WEB_UNAVAILABLE: '浏览器模式不支持此操作，请在那台电脑上使用桌面应用。',
     APP_LOCKED: 'Davish 已锁定。解锁后继续。',
     LOCK_WRONG_PASSWORD: '密码错误。',
     LOCK_TOO_MANY_ATTEMPTS: '错误次数太多。请稍后再试。',

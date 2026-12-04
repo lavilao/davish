@@ -3736,6 +3736,8 @@ const vi = {
     NOT_FOUND: 'Không tìm thấy.',
     STORE_CORRUPT: 'File cấu hình bị hỏng. Hãy kiểm tra lại servers.json.',
     KEYCHAIN_UNAVAILABLE: 'Không truy cập được keychain của hệ điều hành.',
+    WEB_UNAVAILABLE:
+      'Chế độ trình duyệt không làm được việc này: hãy dùng ứng dụng desktop trên máy đó.',
     APP_LOCKED: 'Davish đang khóa. Mở khóa để tiếp tục.',
     LOCK_WRONG_PASSWORD: 'Sai mật khẩu.',
     LOCK_TOO_MANY_ATTEMPTS: 'Nhập sai quá nhiều lần. Hãy chờ rồi thử lại.',

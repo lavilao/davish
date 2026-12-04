@@ -3890,6 +3890,8 @@ const fr = {
     NOT_FOUND: 'Introuvable.',
     STORE_CORRUPT: 'Le fichier de configuration est endommagé. Vérifiez servers.json.',
     KEYCHAIN_UNAVAILABLE: 'Impossible d’accéder au trousseau du système.',
+    WEB_UNAVAILABLE:
+      'Indisponible en mode navigateur : utilisez l’application de bureau sur cet ordinateur.',
     APP_LOCKED: 'Davish est verrouillé. Déverrouillez-le pour continuer.',
     LOCK_WRONG_PASSWORD: 'Mot de passe incorrect.',
     LOCK_TOO_MANY_ATTEMPTS: 'Trop de tentatives incorrectes. Patientez, puis réessayez.',

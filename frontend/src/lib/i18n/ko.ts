@@ -3765,6 +3765,8 @@ const ko = {
     NOT_FOUND: '찾을 수 없습니다.',
     STORE_CORRUPT: '설정 파일이 손상되었습니다. servers.json을 확인하세요.',
     KEYCHAIN_UNAVAILABLE: '시스템 키체인에 접근하지 못했습니다.',
+    WEB_UNAVAILABLE:
+      '브라우저 모드에서는 사용할 수 없습니다. 해당 컴퓨터에서 데스크톱 앱을 사용하세요.',
     APP_LOCKED: 'Davish가 잠겼습니다. 계속하려면 잠금을 해제하세요.',
     LOCK_WRONG_PASSWORD: '비밀번호가 틀렸습니다.',
     LOCK_TOO_MANY_ATTEMPTS: '잘못된 시도가 너무 많습니다. 잠시 기다렸다가 다시 시도하세요.',

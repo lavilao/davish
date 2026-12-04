@@ -3771,6 +3771,7 @@ const en = {
     NOT_FOUND: 'Not found.',
     STORE_CORRUPT: 'The config file is damaged. Check servers.json.',
     KEYCHAIN_UNAVAILABLE: 'Could not access the system keychain.',
+    WEB_UNAVAILABLE: 'Not available in browser mode: use the desktop app on that computer.',
     APP_LOCKED: 'Davish is locked. Unlock it to continue.',
     LOCK_WRONG_PASSWORD: 'Wrong password.',
     LOCK_TOO_MANY_ATTEMPTS: 'Too many wrong attempts. Wait, then try again.',
