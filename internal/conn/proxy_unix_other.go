@@ -14,8 +14,5 @@ func ensureSubreaper() {}
 
 // killGroup ends every process in the command's group.
 func killGroup(cmd *exec.Cmd) {
-	if cmd.Process == nil {
-		return
-	}
 	syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) //nolint:errcheck,gosec // the group may be gone already
 }
